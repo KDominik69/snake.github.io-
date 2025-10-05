@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Snake Játék</title>
+    <style>
+        body {
+            margin: 0;
+            background: radial-gradient(circle at center, #1e1e1e 0%, #0b0b0b 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            font-family: sans-serif;
+            color: white;
+        }
+        canvas {
+            background: #111;
+            border: 2px solid #ff8a00;
+            border-radius: 12px;
+            box-shadow: 0 0 30px rgba(255,138,0,0.3);
+        }
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        input[type=number] {
+            width: 60px;
+        }
+        button {
+            background: #ff8a00;
+            color: #111;
+            font-weight: bold;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        .leaderboard {
+            margin-top: 20px;
+            background: rgba(255,255,255,0.05);
+            padding: 10px 20px;
+            border-radius: 8px;
+            width: 250px;
+        }
+        .leaderboard h3 {
+            margin: 0 0 10px 0;
+            color: #ff8a00;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <h1>Snake Játék</h1>
+    <div id="controls" class="controls">
+        <label for="sizeInput">Pályaméret (10-60):</label>
+        <input type="number" id="sizeInput" min="10" max="60" value="20">
+        <button id="startBtn">Start</button>
+        <button id="pauseBtn">Szünet</button>
+    </div>
+    
+    <div id="score">Pont: 0</div>
+    
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="600" height="600"></canvas>
+    </div>
+    
+    <div id="highScores">
+        <h3>Top 3 Pontszám</h3>
+        <ul id="topScoresList"></ul>
+    </div>
+
+    <script>
+        let canvas, ctx;
+        let gridSize = 20;
+        let tileSize;
+        let snake = [{x: 10, y: 10}];
+        let food = {};
+        let dx = 0, dy = 0;
+        let score = 0;
+        let gameRunning = false;
+        let paused = false;
+        let gameInterval;
+        const HIGH_SCORES_KEY = 'snakeHighScores';
+
+    
+
+        function init() {
+            canvas = document.getElementById('gameCanvas');
+            ctx = canvas.getContext('2d');
+            loadHighScores();
+            updateCanvasSize();
+            setupEventListeners();
+            generateFood();
+            updateHighScoresDisplay();
+        }
+
+        function setupEventListeners() {
+            document.getElementById('startBtn').addEventListener('click', startGame);
+            document.getElementById('pauseBtn').addEventListener('click', togglePause);
+            document.addEventListener('keydown', handleKeyDown);
+            document.getElementById('sizeInput').addEventListener('change', function() {
+                let newSize = parseInt(this.value);
+                if (newSize >= 10 && newSize <= 60) {
+                    gridSize = newSize;
+                    updateCanvasSize();
+                    if (gameRunning) {
+                        stopGame();
+                        startGame();
+                    }
+                } else {
+                    this.value = gridSize;
+                }
+            });
+        }
+
+        function handleKeyDown(e) {
+            if (!gameRunning || paused) return;
+            const LEFT = 37, UP = 38, RIGHT = 39, DOWN = 40;
+            const A = 65, W = 87, D = 68, S = 83; 
+            const SPACE = 32;
+            if (e.keyCode === SPACE) { e.preventDefault(); togglePause(); return; }
+
+            let newDx = dx, newDy = dy;
+            if ((e.keyCode === LEFT || e.keyCode === A) && dx !== 1) { newDx=-1; newDy=0; }
+            if ((e.keyCode === UP || e.keyCode === W) && dy !== 1) { newDx=0; newDy=-1; }
+            if ((e.keyCode === RIGHT || e.keyCode === D) && dx !== -1) { newDx=1; newDy=0; }
+            if ((e.keyCode === DOWN || e.keyCode === S) && dy !== -1) { newDx=0; newDy=1; }
+
+            dx = newDx; dy = newDy;
+        }
+
+        function startGame() {
+    if (gameRunning) stopGame();
+    snake = [{x: Math.floor(gridSize / 2), y: Math.floor(gridSize / 2)}];
+    dx = 1; dy = 0;
+    score = 0;
+    paused = false;
+    gameRunning = true;
+    document.getElementById('sizeInput').disabled = true;
+
+    generateFood();
+    updateScore();
+    gameInterval = setInterval(gameLoop, 150);
+}
+
+
+
+        function stopGame() {
+    gameRunning = false;
+    clearInterval(gameInterval);
+    saveScore();
+    document.getElementById('sizeInput').disabled = false; 
+    updateHighScoresDisplay();
+}
+
+
+        function togglePause() {
+            if (!gameRunning) return;
+            paused = !paused;
+            document.getElementById('pauseBtn').textContent = paused ? 'Folytatás' : 'Szünet';
+            if (!paused) { gameInterval = setInterval(gameLoop, 150); }
+            else { clearInterval(gameInterval); }
+        }
+
+        function gameLoop() {
+            if (paused) return;
+            const head = {x: snake[0].x + dx, y: snake[0].y + dy};
+            if (head.x < 0 || head.x >= gridSize || head.y < 0 || head.y >= gridSize) {
+                stopGame();
+                alert('Game Over! Pontszám: ' + score);
+                return;
+            }
+            for (let segment of snake) {
+                if (head.x === segment.x && head.y === segment.y) {
+                    stopGame();
+                    alert('Game Over! Pontszám: ' + score);
+                    return;
+                }
+            }
+
+            snake.unshift(head);
+            if (head.x === food.x && head.y === food.y) {
+                score++;
+                updateScore();
+                generateFood();
+            } else {
+                snake.pop();
+            }
+
+            draw();
+        }
+
+        function generateFood() {
+    food = {
+        x: Math.floor(Math.random() * gridSize),
+        y: Math.floor(Math.random() * gridSize)
+    };
+    for (let segment of snake) {
+        if (food.x === segment.x && food.y === segment.y) {
+            generateFood();
+            return;
+        }
+    }
+}
+
+
+        function draw() {
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = '#0f0'; 
+    for (let i = 1; i < snake.length; i++) {
+        let segment = snake[i];
+        ctx.fillRect(segment.x * tileSize, segment.y * tileSize, tileSize - 2, tileSize - 2);
+    }
+
+    const head = snake[0];
+    ctx.fillStyle = '#006400'; 
+    ctx.fillRect(head.x * tileSize, head.y * tileSize, tileSize - 2, tileSize - 2);
+
+    ctx.fillStyle = '#f00';
+    ctx.fillRect(food.x * tileSize, food.y * tileSize, tileSize - 2, tileSize - 2);
+}
+
+
+        function updateScore() {
+            document.getElementById('score').textContent = 'Pont: ' + score;
+        }
+
+        function updateCanvasSize() {
+            tileSize = 600 / gridSize; 
+            canvas.width = 600;
+            canvas.height = 600;
+            draw();
+        }
+
+        function saveScore() {
+            let highScores = JSON.parse(localStorage.getItem(HIGH_SCORES_KEY) || '[]');
+            highScores.push(score);
+            highScores.sort((a,b)=>b-a);
+            highScores = highScores.slice(0,10);
+            localStorage.setItem(HIGH_SCORES_KEY, JSON.stringify(highScores));
+        }
+
+        function loadHighScores() {}
+        function updateHighScoresDisplay() {
+            let highScores = JSON.parse(localStorage.getItem(HIGH_SCORES_KEY) || '[]');
+            let top3 = highScores.slice(0,3);
+            let list = document.getElementById('topScoresList');
+            list.innerHTML = '';
+            if(top3.length===0) list.innerHTML='<li>Nincs pontszám még</li>';
+            else top3.forEach((s,i)=>{
+                let li=document.createElement('li');
+                li.textContent = `${i+1}. hely: ${s} pont`;
+                list.appendChild(li);
+            });
+        }
+
+        init();
+    </script>
+</body>
+</html>
