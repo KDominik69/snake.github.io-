@@ -27,6 +27,8 @@
             display: flex;
             gap: 10px;
             align-items: center;
+            flex-wrap: wrap;
+            justify-content: center;
         }
         input[type=number] {
             width: 60px;
@@ -52,6 +54,22 @@
             color: #ff8a00;
             text-align: center;
         }
+        .color-picker {
+            margin-top: 10px;
+            display: flex;
+            gap: 5px;
+            align-items: center;
+        }
+        .color-option {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid transparent;
+        }
+        .color-option.active {
+            border-color: white;
+        }
     </style>
 </head>
 <body>
@@ -64,6 +82,14 @@
     </div>
     
     <div id="score">Pont: 0</div>
+    
+    <div class="color-picker">
+        <div class="color-option active" style="background-color: #0f0;" data-color="#0f0" data-head-color="#006400"></div>
+        <div class="color-option" style="background-color: #00f;" data-color="#00f" data-head-color="#00008b"></div>
+        <div class="color-option" style="background-color: #f0f;" data-color="#f0f" data-head-color="#8b008b"></div>
+        <div class="color-option" style="background-color: #ff0;" data-color="#ff0" data-head-color="#b8860b"></div>
+        <div class="color-option" style="background-color: #0ff;" data-color="#0ff" data-head-color="#008b8b"></div>
+    </div>
     
     <div id="gameContainer">
         <canvas id="gameCanvas" width="600" height="600"></canvas>
@@ -86,8 +112,9 @@
         let paused = false;
         let gameInterval;
         const HIGH_SCORES_KEY = 'snakeHighScores';
-
-    
+        
+        let snakeColor = '#0f0';
+        let snakeHeadColor = '#006400';
 
         function init() {
             canvas = document.getElementById('gameCanvas');
@@ -116,6 +143,17 @@
                     this.value = gridSize;
                 }
             });
+            document.querySelectorAll('.color-option').forEach(option => {
+                option.addEventListener('click', function() {
+                    document.querySelectorAll('.color-option').forEach(opt => opt.classList.remove('active'));
+                    this.classList.add('active');
+                    snakeColor = this.getAttribute('data-color');
+                    snakeHeadColor = this.getAttribute('data-head-color');
+                    if (gameRunning) {
+                        draw();
+                    }
+                });
+            });
         }
 
         function handleKeyDown(e) {
@@ -130,34 +168,38 @@
             if ((e.keyCode === UP || e.keyCode === W) && dy !== 1) { newDx=0; newDy=-1; }
             if ((e.keyCode === RIGHT || e.keyCode === D) && dx !== -1) { newDx=1; newDy=0; }
             if ((e.keyCode === DOWN || e.keyCode === S) && dy !== -1) { newDx=0; newDy=1; }
-
+            if (snake.length > 1) {
+                const nextX = snake[0].x + newDx;
+                const nextY = snake[0].y + newDy;
+                if (nextX === snake[1].x && nextY === snake[1].y) {
+                    return; 
+                }
+            }
+            
             dx = newDx; dy = newDy;
         }
 
         function startGame() {
-    if (gameRunning) stopGame();
-    snake = [{x: Math.floor(gridSize / 2), y: Math.floor(gridSize / 2)}];
-    dx = 1; dy = 0;
-    score = 0;
-    paused = false;
-    gameRunning = true;
-    document.getElementById('sizeInput').disabled = true;
+            if (gameRunning) stopGame();
+            snake = [{x: Math.floor(gridSize / 2), y: Math.floor(gridSize / 2)}];
+            dx = 1; dy = 0;
+            score = 0;
+            paused = false;
+            gameRunning = true;
+            document.getElementById('sizeInput').disabled = true;
 
-    generateFood();
-    updateScore();
-    gameInterval = setInterval(gameLoop, 150);
-}
-
-
+            generateFood();
+            updateScore();
+            gameInterval = setInterval(gameLoop, 150);
+        }
 
         function stopGame() {
-    gameRunning = false;
-    clearInterval(gameInterval);
-    saveScore();
-    document.getElementById('sizeInput').disabled = false; 
-    updateHighScoresDisplay();
-}
-
+            gameRunning = false;
+            clearInterval(gameInterval);
+            saveScore();
+            document.getElementById('sizeInput').disabled = false; 
+            updateHighScoresDisplay();
+        }
 
         function togglePause() {
             if (!gameRunning) return;
@@ -196,37 +238,32 @@
         }
 
         function generateFood() {
-    food = {
-        x: Math.floor(Math.random() * gridSize),
-        y: Math.floor(Math.random() * gridSize)
-    };
-    for (let segment of snake) {
-        if (food.x === segment.x && food.y === segment.y) {
-            generateFood();
-            return;
+            food = {
+                x: Math.floor(Math.random() * gridSize),
+                y: Math.floor(Math.random() * gridSize)
+            };
+            for (let segment of snake) {
+                if (food.x === segment.x && food.y === segment.y) {
+                    generateFood();
+                    return;
+                }
+            }
         }
-    }
-}
-
 
         function draw() {
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    ctx.fillStyle = '#0f0'; 
-    for (let i = 1; i < snake.length; i++) {
-        let segment = snake[i];
-        ctx.fillRect(segment.x * tileSize, segment.y * tileSize, tileSize - 2, tileSize - 2);
-    }
-
-    const head = snake[0];
-    ctx.fillStyle = '#006400'; 
-    ctx.fillRect(head.x * tileSize, head.y * tileSize, tileSize - 2, tileSize - 2);
-
-    ctx.fillStyle = '#f00';
-    ctx.fillRect(food.x * tileSize, food.y * tileSize, tileSize - 2, tileSize - 2);
-}
-
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = snakeColor;
+            for (let i = 1; i < snake.length; i++) {
+                let segment = snake[i];
+                ctx.fillRect(segment.x * tileSize, segment.y * tileSize, tileSize - 2, tileSize - 2);
+            }
+            const head = snake[0];
+            ctx.fillStyle = snakeHeadColor;
+            ctx.fillRect(head.x * tileSize, head.y * tileSize, tileSize - 2, tileSize - 2);
+            ctx.fillStyle = '#f00';
+            ctx.fillRect(food.x * tileSize, food.y * tileSize, tileSize - 2, tileSize - 2);
+        }
 
         function updateScore() {
             document.getElementById('score').textContent = 'Pont: ' + score;
