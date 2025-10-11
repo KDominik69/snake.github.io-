@@ -83,6 +83,13 @@
         <input type="number" id="sizeInput" min="10" max="60" value="20">
         <button id="startBtn">Start</button>
         <button id="pauseBtn">Szünet</button>
+        <label for="difficultySelect">Nehézség:</label>
+<select id="difficultySelect">
+  <option value="easy" selected>Könnyű</option>
+  <option value="medium">Közepes</option>
+  <option value="hard">Nehéz</option>
+</select>
+
     </div>
     
     <div id="score">Pont: 0</div>
@@ -122,7 +129,8 @@
         
         let lastUpdateTime = 0;
         let moveProgress = 0;
-        const MOVE_TIME = 120; 
+        let MOVE_TIME = 120; 
+
 
         function init() {
             canvas = document.getElementById('gameCanvas');
@@ -160,6 +168,13 @@
                     snakeHeadColor = this.getAttribute('data-head-color');
                 });
             });
+            document.getElementById('difficultySelect').addEventListener('change', function() {
+    const difficulty = this.value;
+    if (difficulty === 'easy') MOVE_TIME = 100;     
+    else if (difficulty === 'medium') MOVE_TIME = 80; 
+    else if (difficulty === 'hard') MOVE_TIME = 50;   
+});
+
         }
 
         function handleKeyDown(e) {
@@ -188,27 +203,30 @@
         }
 
         function startGame() {
-            if (gameRunning) stopGame();
-            snake = [{x: Math.floor(gridSize / 2), y: Math.floor(gridSize / 2), prevX: Math.floor(gridSize / 2), prevY: Math.floor(gridSize / 2)}];
-            dx = 1; dy = 0;
-            score = 0;
-            paused = false;
-            gameRunning = true;
-            moveProgress = 0;
-            lastUpdateTime = performance.now();
-            document.getElementById('sizeInput').disabled = true;
+    if (gameRunning) stopGame();
+    snake = [{x: Math.floor(gridSize / 2), y: Math.floor(gridSize / 2), prevX: Math.floor(gridSize / 2), prevY: Math.floor(gridSize / 2)}];
+    dx = 1; dy = 0;
+    score = 0;
+    paused = false;
+    gameRunning = true;
+    moveProgress = 0;
+    lastUpdateTime = performance.now();
+    document.getElementById('sizeInput').disabled = true;
+    document.getElementById('difficultySelect').disabled = true; 
 
-            generateFood();
-            updateScore();
-            requestAnimationFrame(gameLoop);
-        }
+    generateFood();
+    updateScore();
+    requestAnimationFrame(gameLoop);
+}
 
-        function stopGame() {
-            gameRunning = false;
-            saveScore();
-            document.getElementById('sizeInput').disabled = false; 
-            updateHighScoresDisplay();
-        }
+function stopGame() {
+    gameRunning = false;
+    saveScore();
+    document.getElementById('sizeInput').disabled = false; 
+    document.getElementById('difficultySelect').disabled = false; 
+    updateHighScoresDisplay();
+}
+
 
         function togglePause() {
             if (!gameRunning) return;
